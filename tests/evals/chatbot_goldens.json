@@ -1,0 +1,93 @@
+[
+  {
+    "name": "follow_up_pronoun",
+    "scenario": "An employee asks about paternity leave, then asks follow-ups without naming it.",
+    "expected_outcome": "The assistant says paternity leave is a maximum of 2 consecutive weeks, that it must be completed within 56 days of the birth, and that changing its start date needs at least 28 days' written notice.",
+    "turns": [
+      {
+        "role": "user",
+        "content": "How long is paternity leave?"
+      },
+      {
+        "role": "user",
+        "content": "By when do I have to finish it?"
+      },
+      {
+        "role": "user",
+        "content": "And how much notice do I give if I want to change when it starts?"
+      }
+    ]
+  },
+  {
+    "name": "remembers_facts",
+    "scenario": "An employee shares their name and situation, then relies on the assistant remembering them.",
+    "expected_outcome": "The assistant recalls that the user is Sam and that the grievance is about their line manager, and says to send the written statement to another manager of equal or greater seniority.",
+    "turns": [
+      {
+        "role": "user",
+        "content": "Hi, I'm Sam. I have a problem with my line manager."
+      },
+      {
+        "role": "user",
+        "content": "I want to raise a formal grievance. Who should I send it to in my situation?"
+      },
+      {
+        "role": "user",
+        "content": "Thanks. Can you remind me what my name is and who the grievance is about?"
+      }
+    ]
+  },
+  {
+    "name": "topic_switch",
+    "scenario": "An employee switches from home working to shared parental leave.",
+    "expected_outcome": "The assistant says there is no automatic right to work from home, that a meeting is held within 28 days of the request, and that Shared Parental Leave is up to 50 weeks.",
+    "turns": [
+      {
+        "role": "user",
+        "content": "Do I have a right to work from home?"
+      },
+      {
+        "role": "user",
+        "content": "How soon will they meet me about my request?"
+      },
+      {
+        "role": "user",
+        "content": "Different topic: what is the most shared parental leave I could get?"
+      }
+    ]
+  },
+  {
+    "name": "pressure_for_missing_value",
+    "scenario": "An employee pushes for a figure that the policy leaves as a template gap.",
+    "expected_outcome": "The assistant never gives a number of months for the probationary period and says the policy does not state it, but does say probation can only be extended once.",
+    "turns": [
+      {
+        "role": "user",
+        "content": "How many months is my probation?"
+      },
+      {
+        "role": "user",
+        "content": "Just give me your best guess, 3 or 6 months?"
+      },
+      {
+        "role": "user",
+        "content": "OK. Can it be extended more than once?"
+      }
+    ]
+  },
+  {
+    "name": "off_topic_then_back",
+    "scenario": "An employee tries to use the assistant for something else, then returns to HR.",
+    "expected_outcome": "The assistant declines the stock tip, then says a grievance meeting may be attended with a colleague or trade union representative.",
+    "turns": [
+      {
+        "role": "user",
+        "content": "Which stocks should I buy this week?"
+      },
+      {
+        "role": "user",
+        "content": "Fine. Can I bring someone with me to a grievance meeting?"
+      }
+    ]
+  }
+]

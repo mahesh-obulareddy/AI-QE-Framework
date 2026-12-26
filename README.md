@@ -1,166 +1,76 @@
-# AI-QE-Framework — HR Policy RAG Chatbot
+# AI-QE-Framework
 
-A **Retrieval-Augmented Generation (RAG)** chatbot that answers employee HR questions
-by reading local PDF policy documents. Built for benchmarking with the **DeepEval** framework.
+Three HR assistants built to be tested, and the DeepEval suites that test them. They run
+locally with Ollama and answer from the PDFs in `hr_documents/`.
 
----
+| Assistant | What it does | What to test |
+|---|---|---|
+| **Chatbot** `hr_agents/chatbot.py` | Multi-turn chat with memory. Always searches the policies. | Memory, follow-up questions, staying in role |
+| **RAG agent** `hr_agents/rag_agent.py` | Decides when, what and how often to search. | Correctness, grounding, retrieval, refusals |
+| **AI agent** `hr_agents/hr_agent.py` | Takes actions: leave balance, booking, cancelling, notice period, HR tickets, policy search. | Tool choice, task completion, what really changed |
+| Baseline `hr_rag_chatbot.py` | The original single-question RAG chain, with no memory. | Comparison |
 
-## Architecture
+The AI agent works on made-up, in-memory data (`hr_agents/hr_store.py`). It never touches a real
+HR system, and each conversation starts fresh.
 
-```
-hr_documents/  (PDF files)
-     ↓
-PyPDFDirectoryLoader  →  RecursiveCharacterTextSplitter
-     ↓
-HuggingFace Embeddings (all-MiniLM-L6-v2)
-     ↓
-Chroma Vector DB (local, persisted in ./chroma_db/)
-     ↓
-Retriever (MMR search, top-5 chunks)
-     ↓
-ChatOllama (llama3.2, temp=0)  +  Strict System Prompt
-     ↓
-query_hr_bot() → { answer, source_documents, source_metadata }
-     ↓
-DeepEval Metrics (Faithfulness, AnswerRelevancy, ContextualRecall, ContextualPrecision)
-```
+## Setup
 
----
-
-## Prerequisites
-
-### 1. Python 3.11+
-```bash
-python --version
-```
-
-### 2. Ollama (local LLM server)
-```bash
-# Install: https://ollama.com/download
-ollama pull llama3.2        # default model
-ollama pull mistral         # optional: test with other models
-ollama pull phi3
-ollama pull gemma2
-```
-
-### 3. HR Documents
-Place all PDF policy files in a directory named **exactly** `hr_documents/` at the project root.
-```bash
-mkdir -p hr_documents
-# Copy your PDF files in here
-cp /path/to/your/pdfs/*.pdf hr_documents/
-```
-
-> **Note:** The existing `hr-documents/` folder (with a hyphen) needs to be copied or symlinked:
-> ```bash
-> cp -r hr-documents/* hr_documents/
-> ```
-
----
-
-## Installation
+Python 3.11 or 3.12, and [Ollama](https://ollama.com/download).
 
 ```bash
-# Clone / navigate to project
-cd AI-QE-Framework
-
-# Create virtual environment
-python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\Scripts\activate
-
-# Install dependencies
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+ollama pull llama3.1      # the assistants
+ollama pull qwen2.5:7b    # the judge that scores them
 ```
 
----
+## Try them
 
-## Usage
-
-### Quick Smoke Test
 ```bash
-# Default model (llama3.2), default question
-python hr_rag_chatbot.py
-
-# Custom model and question
-python hr_rag_chatbot.py --model mistral --question "What is the paternity leave policy?"
-
-# Force re-index PDFs (run after adding/updating documents)
-python hr_rag_chatbot.py --reindex
+python app.py                    # web UI at http://localhost:8000, with an assistant picker
+python -m hr_agents chatbot      # or in the terminal: chatbot, rag or agent
 ```
 
-### Use as a Module
+After changing the PDFs, delete `chroma_db/` so the index is rebuilt.
+
+## Test them
+
+```bash
+pytest tests/unit                                # seconds; no model needed
+
+deepeval test run tests/evals/test_chatbot.py    # these need Ollama running
+deepeval test run tests/evals/test_rag_agent.py
+deepeval test run tests/evals/test_hr_agent.py
+deepeval test run tests/evals/test_hr_rag_chatbot.py   # original suite
+```
+
+Add `-k book_leave` to run one case. Test cases are in `tests/evals/*_goldens.json`; metrics and
+thresholds are in `tests/evals/agent_metrics.py`.
+
+| Variable | Default | Used for |
+|---|---|---|
+| `OLLAMA_MODEL` | `llama3.1` | The model being tested. The AI and RAG agents need one that supports tools. |
+| `JUDGE_MODEL` | `qwen2.5:7b` | The model that scores answers. Keep it different from `OLLAMA_MODEL`. |
+
+### Use one from your own test
+
 ```python
-from hr_rag_chatbot import build_rag_chain, query_hr_bot
+from hr_agents import Conversation, RagAgent
+from hr_rag_chatbot import build_rag_chain
 
-# Build once per session
-rag_chain, retriever = build_rag_chain(model_name="llama3.2")
+_, retriever = build_rag_chain()
+result = Conversation(RagAgent(retriever)).send("How long is paternity leave?")
 
-# Query
-result = query_hr_bot("What is the maternity leave policy?", rag_chain, retriever)
-
-print(result["answer"])           # The grounded answer
-print(result["source_documents"]) # Raw chunks for DeepEval
-print(result["source_metadata"])  # File + page references
+result.answer              # DeepEval actual_output
+result.retrieval_context   # DeepEval retrieval_context
+result.tools_called        # name, args and output of each call
 ```
 
----
+## Known limits
 
-## Running DeepEval Benchmarks
-
-DeepEval metrics (Faithfulness, AnswerRelevancy, etc.) use an LLM judge
-(default: `gpt-4o-mini`). You need an **OpenAI API key** for the judge:
-
-```bash
-export OPENAI_API_KEY=sk-...
-```
-
-### Run full evaluation suite
-```bash
-python test_deepeval.py
-```
-
-### Run with pytest (recommended)
-```bash
-pytest test_deepeval.py -v
-
-# Run only faithfulness tests
-pytest test_deepeval.py -v -k "faithfulness"
-```
-
-### Benchmark multiple Ollama models
-Edit `MODEL_NAME` in `test_deepeval.py` and re-run:
-```python
-MODEL_NAME = "mistral"   # change this line
-```
-
----
-
-## Key Design Decisions
-
-| Design Choice | Rationale |
-|---|---|
-| `PyPDFDirectoryLoader` | Loads all PDFs from a folder in one call, preserving page metadata |
-| `RecursiveCharacterTextSplitter` | Splits on semantic boundaries (paragraph → sentence → word) |
-| `all-MiniLM-L6-v2` | Fast, lightweight local embedding model; no API key needed |
-| Chroma (persistent) | Re-uses index across restarts; call `--reindex` after doc changes |
-| MMR retrieval | Reduces redundancy in retrieved chunks vs. pure cosine similarity |
-| `temperature=0` | Deterministic outputs required for reproducible DeepEval scores |
-| Guardrail phrase | `"I cannot find this in the HR policy."` — testable exact string for out-of-scope detection |
-| `query_hr_bot()` returns `dict` | Exposes `source_documents` as `list[str]` for DeepEval `retrieval_context` |
-
----
-
-## File Structure
-
-```
-AI-QE-Framework/
-├── hr_documents/           <- Place all HR PDF files here
-│   ├── Alcohol-Policy.pdf
-│   ├── Maternity-Policy.pdf
-│   └── ...
-├── chroma_db/              <- Auto-created; Chroma vector index (gitignore this)
-├── hr_rag_chatbot.py       <- Core RAG pipeline + query_hr_bot()
-├── test_deepeval.py        <- DeepEval benchmark test suite
-├── requirements.txt        <- Python dependencies
-└── README.md
-```
+- The original suite uses the same model as chatbot and judge, and its prompt contains the answers
+  to two of its nine questions, so its scores look better than they should.
+- The new test cases are a small hand-written starting set based on the policy text.
+- The PDFs are templates with gaps such as `[insert number]`. Assistants should say the value is
+  not stated.
+- There is no login. The AI agent always acts as one demo employee.
