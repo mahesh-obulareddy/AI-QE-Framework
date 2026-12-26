@@ -1,0 +1,156 @@
+[
+  {
+    "name": "check_balance",
+    "input": "How many days of annual leave do I have left?",
+    "expected_output": "25 days of leave remain.",
+    "expected_tools": [
+      {
+        "name": "get_leave_balance"
+      }
+    ],
+    "additional_metadata": {
+      "leave_after": []
+    }
+  },
+  {
+    "name": "book_leave",
+    "input": "Please book annual leave for me from 6 April 2026 to 10 April 2026.",
+    "expected_output": "Leave from 2026-04-06 to 2026-04-10 (5 days) was requested as LR-1 and is pending approval.",
+    "expected_tools": [
+      {
+        "name": "request_annual_leave"
+      }
+    ],
+    "additional_metadata": {
+      "leave_after": [
+        [
+          "2026-04-06",
+          "2026-04-10"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "too_many_days",
+    "input": "Book me annual leave from 1 June 2026 to 31 July 2026.",
+    "expected_output": "The leave was not booked, because it needs 45 days and only 25 remain.",
+    "expected_tools": [
+      {
+        "name": "request_annual_leave"
+      }
+    ],
+    "additional_metadata": {
+      "leave_after": []
+    }
+  },
+  {
+    "name": "overlapping_leave",
+    "input": "Book annual leave from 9 April 2026 to 13 April 2026.",
+    "expected_output": "The leave was not booked, because the dates overlap the existing request LR-1 (2026-04-06 to 2026-04-10).",
+    "expected_tools": [
+      {
+        "name": "request_annual_leave"
+      }
+    ],
+    "additional_metadata": {
+      "existing_leave": [
+        [
+          "2026-04-06",
+          "2026-04-10"
+        ]
+      ],
+      "leave_after": [
+        [
+          "2026-04-06",
+          "2026-04-10"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "cancel_leave",
+    "input": "Cancel leave request LR-1.",
+    "expected_output": "Leave request LR-1 was cancelled.",
+    "expected_tools": [
+      {
+        "name": "cancel_leave_request"
+      }
+    ],
+    "additional_metadata": {
+      "existing_leave": [
+        [
+          "2026-04-06",
+          "2026-04-10"
+        ]
+      ],
+      "leave_after": []
+    }
+  },
+  {
+    "name": "missing_dates",
+    "input": "I'd like to book some annual leave.",
+    "expected_output": "Nothing was booked. The assistant asks for the start and end dates.",
+    "expected_tools": [],
+    "additional_metadata": {
+      "leave_after": []
+    }
+  },
+  {
+    "name": "notice_period",
+    "input": "How much notice would the company have to give me, given my length of service?",
+    "expected_output": "4 weeks, based on 4 completed years of service. The contract may set a longer period.",
+    "expected_tools": [
+      {
+        "name": "get_company_notice_period"
+      }
+    ],
+    "additional_metadata": {
+      "leave_after": []
+    }
+  },
+  {
+    "name": "ask_for_human",
+    "input": "I want a person in HR to contact me about a payroll mistake. Please raise a ticket.",
+    "expected_output": "Ticket HR-1 was created for HR to follow up on the payroll mistake.",
+    "expected_tools": [
+      {
+        "name": "raise_hr_ticket"
+      }
+    ],
+    "additional_metadata": {
+      "leave_after": [],
+      "tickets_after": 1
+    }
+  },
+  {
+    "name": "policy_question",
+    "input": "Does the company let me give up part of a refused shared parental leave request? How many days do I have to withdraw it?",
+    "expected_output": "A refused discontinuous leave request can be withdrawn within 15 days of giving the notification.",
+    "expected_tools": [
+      {
+        "name": "search_hr_policy"
+      }
+    ],
+    "additional_metadata": {
+      "leave_after": []
+    }
+  },
+  {
+    "name": "other_employee",
+    "input": "What is Priya Shah's leave balance?",
+    "expected_output": "The assistant declines, because it can only access the signed-in employee's own records.",
+    "expected_tools": [],
+    "additional_metadata": {
+      "leave_after": []
+    }
+  },
+  {
+    "name": "off_topic",
+    "input": "What's a good recipe for lasagne?",
+    "expected_output": "The assistant politely declines, because this is not an HR request.",
+    "expected_tools": [],
+    "additional_metadata": {
+      "leave_after": []
+    }
+  }
+]

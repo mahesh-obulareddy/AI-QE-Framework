@@ -436,6 +436,15 @@
       margin-top: 10px;
     }
 
+    .topbar-actions { display: flex; gap: 8px; }
+    #assistant option { background: var(--bg-surface); color: var(--text-primary); }
+    .tool-call {
+      font-size: 12px;
+      color: var(--teal);
+      margin-top: 6px;
+      overflow-wrap: anywhere;
+    }
+
     /* ─── Animations ─────────────────────────────────────────── */
     @keyframes fadeUp {
       from { opacity: 0; transform: translateY(12px); }
@@ -491,9 +500,17 @@
       <div class="topbar-title">HR Policy Chat</div>
       <div class="topbar-sub" id="model-label">Model: loading…</div>
     </div>
-    <button class="clear-btn" onclick="clearChat()" id="clear-btn">
-      🗑 Clear Chat
-    </button>
+    <div class="topbar-actions">
+      <select id="assistant" class="clear-btn" aria-label="Assistant" onchange="clearChat()">
+        <option value="chatbot">Chatbot (memory)</option>
+        <option value="rag">RAG agent (searches)</option>
+        <option value="agent">AI agent (takes actions)</option>
+        <option value="baseline">Original RAG (no memory)</option>
+      </select>
+      <button class="clear-btn" onclick="clearChat()" id="clear-btn">
+        🗑 Clear Chat
+      </button>
+    </div>
   </div>
 
   <div id="messages">
@@ -522,6 +539,12 @@
 <script>
   const API = 'http://localhost:8000';
   let isWaiting = false;
+  let sessionId = newSessionId();
+
+  // crypto.randomUUID() is missing on plain-http pages other than localhost.
+  function newSessionId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
 
   /* ─── Init ─────────────────────────────────────────────────── */
   async function init() {
@@ -607,7 +630,11 @@
       const res = await fetch(`${API}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({
+          message: text,
+          assistant: document.getElementById('assistant').value,
+          session_id: sessionId,
+        }),
       });
       if (!res.ok) throw new Error((await res.json()).detail || 'Server error');
       const data = await res.json();
@@ -624,6 +651,8 @@
 
   function setSendState(enabled) {
     document.getElementById('send-btn').disabled = !enabled;
+    document.getElementById('assistant').disabled = !enabled;
+    document.getElementById('clear-btn').disabled = !enabled;
   }
 
   /* ─── Render helpers ─────────────────────────────────────────── */
@@ -654,6 +683,10 @@
       .replace(/\n/g, '<br>')
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
 
+    const toolsHtml = (data.tools_called || []).map(t =>
+      `<div class="tool-call" title="${escapeHtml(t.output)}">🔧 ${escapeHtml(t.name)}(${escapeHtml(JSON.stringify(t.args))})</div>`
+    ).join('');
+
     const sourcesHtml = data.sources.length ? `
       <button class="sources-toggle" id="btn-${uid}" onclick="toggleSources('${uid}')">
         📎 ${data.sources.length} source${data.sources.length > 1 ? 's' : ''} retrieved
@@ -674,6 +707,7 @@
       <div class="avatar bot">🤖</div>
       <div class="msg-content">
         <div class="bubble bot">${formatted}</div>
+        ${toolsHtml}
         ${sourcesHtml}
         <div class="msg-meta">${time} · via ${escapeHtml(data.model)}</div>
       </div>`;
@@ -712,6 +746,7 @@
   }
 
   function clearChat() {
+    sessionId = newSessionId();   // the server starts a fresh conversation
     const msgs = document.getElementById('messages');
     msgs.innerHTML = `
       <div class="welcome" id="welcome">

@@ -18,7 +18,7 @@ warnings.filterwarnings("ignore")
 
 import os
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse
@@ -26,6 +26,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from hr_agents import Conversation, HRAgent, HRChatbot, RagAgent
+from hr_agents.core import default_llm
 from hr_rag_chatbot import build_rag_chain, query_hr_bot
 
 # ---------------------------------------------------------------------------
@@ -35,6 +37,13 @@ from hr_rag_chatbot import build_rag_chain, query_hr_bot
 _rag_chain: Any = None
 _retriever: Any = None
 _model_name: str = os.getenv("OLLAMA_MODEL", "llama3.1")
+
+# "baseline" is the original single-question RAG chain, which has no memory.
+ASSISTANTS = {"chatbot": HRChatbot, "rag": RagAgent, "agent": HRAgent}
+
+# (session_id, assistant) -> Conversation. In memory only: a restart clears it.
+# Each HRAgent conversation gets its own fresh copy of the demo HR data.
+_conversations: dict[tuple[str, str], Conversation] = {}
 
 
 @asynccontextmanager
@@ -78,7 +87,8 @@ if os.path.isdir("frontend"):
 
 class ChatRequest(BaseModel):
     message: str
-    model: str = _model_name   # allows per-request model switching
+    assistant: Literal["baseline", "chatbot", "rag", "agent"] = "baseline"
+    session_id: str = "default"
 
 
 class SourceChunk(BaseModel):
@@ -87,9 +97,16 @@ class SourceChunk(BaseModel):
     page: int
 
 
+class ToolUseInfo(BaseModel):
+    name: str
+    args: dict[str, Any]
+    output: str
+
+
 class ChatResponse(BaseModel):
     answer: str
     sources: list[SourceChunk]
+    tools_called: list[ToolUseInfo] = []
     model: str
 
 
@@ -130,12 +147,14 @@ async def list_documents():
 
 
 @app.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest):
+def chat(request: ChatRequest):
     """
     Main chat endpoint.
 
     Accepts a user question and returns the grounded answer
-    plus the raw retrieved source chunks.
+    plus the raw retrieved source chunks and any tools called.
+
+    Not async: model calls block, so FastAPI runs this in a worker thread.
     """
     if not _rag_chain or not _retriever:
         raise HTTPException(status_code=503, detail="RAG chain not ready yet.")
@@ -143,14 +162,30 @@ async def chat(request: ChatRequest):
     if not request.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
+    message = request.message.strip()
+    tools_called = []
     try:
-        result = query_hr_bot(request.message.strip(), _rag_chain, _retriever)
+        if request.assistant == "baseline":
+            result = query_hr_bot(message, _rag_chain, _retriever)
+            answer = result["answer"]
+            chunks = list(zip(result["source_documents"], result["source_metadata"]))
+        else:
+            key = (request.session_id, request.assistant)
+            if key not in _conversations:
+                assistant = ASSISTANTS[request.assistant](
+                    _retriever, llm=default_llm(_model_name)
+                )
+                _conversations[key] = Conversation(assistant)
+            reply = _conversations[key].send(message)
+            answer = reply.answer
+            chunks = [(d.page_content, d.metadata) for d in reply.documents]
+            tools_called = [ToolUseInfo(**vars(t)) for t in reply.tools_called]
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"RAG error: {str(e)}")
 
     # Build structured source list
     sources = []
-    for text, meta in zip(result["source_documents"], result["source_metadata"]):
+    for text, meta in chunks:
         raw_source = meta.get("source", "Unknown")
         # Strip path prefix and .pdf for clean display
         display_source = os.path.basename(raw_source).replace(".pdf", "").replace("-", " ")
@@ -161,8 +196,9 @@ async def chat(request: ChatRequest):
         ))
 
     return ChatResponse(
-        answer=result["answer"],
+        answer=answer,
         sources=sources,
+        tools_called=tools_called,
         model=_model_name,
     )
 
