@@ -42,7 +42,10 @@ def make_hr_tools(store: HRStore) -> list[BaseTool]:
 
     @tool
     def request_annual_leave(start_date: str, end_date: str) -> str:
-        """Book annual leave. Dates are YYYY-MM-DD and both days are included."""
+        """Book annual leave. Dates are YYYY-MM-DD and both days are included.
+
+        Only call this when the user has given both dates. Otherwise ask them; never pick dates.
+        """
         try:
             start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
         except ValueError:
@@ -57,7 +60,7 @@ def make_hr_tools(store: HRStore) -> list[BaseTool]:
     def cancel_leave_request(request_id: str) -> str:
         """Cancel one of the employee's leave requests by its ID, for example LR-1."""
         try:
-            return f"Cancelled {store.cancel_leave(request_id).id}."
+            return f"{store.cancel_leave(request_id).id} is cancelled."
         except HRError as e:
             return f"ERROR: {e}"
 

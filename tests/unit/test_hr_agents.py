@@ -156,13 +156,14 @@ def test_leave_rules(start, end, message):
     assert len(store.leave_requests) == 1
 
 
-def test_cancelling_returns_the_days():
+def test_cancelling_returns_the_days_and_can_be_repeated():
     store = HRStore(today=TODAY)
     store.request_leave(date(2026, 4, 6), date(2026, 4, 10))
     store.cancel_leave("lr-1")
+    store.cancel_leave("LR-1")
     assert store.leave_remaining == 25
     with pytest.raises(HRError):
-        store.cancel_leave("LR-1")
+        store.cancel_leave("LR-2")
 
 
 @pytest.mark.parametrize("started,weeks", [

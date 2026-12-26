@@ -80,7 +80,10 @@ def make_policy_search_tool(retriever: Any) -> BaseTool:
 
     @tool(response_format="content_and_artifact")
     def search_hr_policy(query: str) -> tuple[str, list[Document]]:
-        """Search the company's HR policy documents. Use a short, specific query about one topic."""
+        """Search the company's HR policy documents.
+
+        Search for one topic at a time, in a short query that keeps the user's own key words.
+        """
         docs = retriever.invoke(query)
         return format_docs(docs) or "No matching policy text found.", docs
 

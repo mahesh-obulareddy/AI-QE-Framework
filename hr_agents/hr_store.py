@@ -86,11 +86,12 @@ class HRStore:
         return request
 
     def cancel_leave(self, request_id: str) -> LeaveRequest:
-        for r in self.active_requests:
+        """Cancel a request. Repeating it is harmless, because models often repeat calls."""
+        for r in self.leave_requests:
             if r.id == request_id.strip().upper():
                 r.status = "cancelled"
                 return r
-        raise HRError(f"There is no active leave request {request_id}.")
+        raise HRError(f"There is no leave request {request_id}.")
 
     def raise_ticket(self, summary: str) -> str:
         if not summary.strip():

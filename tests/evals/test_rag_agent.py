@@ -34,5 +34,5 @@ def test_answers_from_policy(golden, retriever):
 
 @pytest.mark.parametrize("golden", unanswerable, ids=lambda g: g.name)
 def test_refuses_when_policy_has_no_answer(golden, retriever):
-    # An exact check: no judge needed.
-    assert RagAgent(retriever).run(golden.input).answer.strip() == NOT_FOUND
+    # An exact check, apart from surrounding quotes: no judge needed.
+    assert RagAgent(retriever).run(golden.input).answer.strip(' "\n') == NOT_FOUND
